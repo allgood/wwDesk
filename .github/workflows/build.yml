@@ -48,9 +48,15 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Install NASM, Ninja, and unzip
+        run: |
+          choco install nasm ninja unzip -y --no-progress
+          echo "C:\Program Files\NASM" >> $GITHUB_PATH
+          echo "C:\ProgramData\chocolatey\bin" >> $GITHUB_PATH
+
       - name: Install LLVM
         run: |
-          choco install llvm -y --version=15.0.6
+          choco install llvm -y --version=15.0.6 --no-progress
           echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
 
       - name: Install vcpkg
@@ -62,11 +68,6 @@ jobs:
           ./bootstrap-vcpkg.bat
           echo "VCPKG_ROOT=$HOME/vcpkg" >> $GITHUB_ENV
           echo "$HOME/vcpkg" >> $GITHUB_PATH
-
-      - name: Install NASM, Ninja, and unzip
-        run: |
-          choco install nasm ninja unzip -y
-          echo "C:\Program Files\NASM" >> $GITHUB_PATH
 
       - name: Install Python dependencies
         run: pip install appimage-builder
@@ -88,7 +89,7 @@ jobs:
 
   build-macos:
     name: macOS ARM64
-    runs-on: macos-15
+    runs-on: macos-14
     if: ${{ contains(github.event.inputs.platforms || 'windows,macos,android', 'macos') || startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - name: Checkout wwDesk
@@ -214,9 +215,9 @@ jobs:
           unzip -q commandlinetools-linux-11076708_latest.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
           mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | $SDKMANAGER --licenses || true
+          $SDKMANAGER "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set JAVA_HOME
         run: |
@@ -268,7 +269,7 @@ jobs:
           sudo apt-get install -y \
             build-essential cmake ninja-build nasm pkg-config \
             libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-            libx11-dev libxi-dev libmesa-dev libvulkan1 mesa-utils
+            libx11-dev libxi-dev libgl-dev libegl-dev libvulkan1 mesa-utils
 
       - name: Install Rust toolchain
         run: |
