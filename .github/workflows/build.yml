@@ -87,6 +87,8 @@ jobs:
 
       - name: Build wwDesk
         shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           python scripts/ci_build.py windows --version ${{ env.RUSTDESK_VERSION }}
 
