@@ -61,7 +61,7 @@ jobs:
 
       - name: Install LLVM
         run: |
-          choco install llvm -y --version=15.0.6 --no-progress
+          choco install llvm -y --version=15.0.6 --no-progress --allow-downgrade
           echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
 
       - name: Install vcpkg
