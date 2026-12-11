@@ -45,15 +45,12 @@ jobs:
       - name: Install NASM, Ninja, and unzip
         shell: bash
         run: |
-          choco install nasm ninja -y --no-progress
-          echo "C:\Program Files\NASM" >> $GITHUB_PATH
-          # Create unzip bash wrapper for Git Bash (flutter-action needs it)
-          mkdir -p /usr/local/bin
-          cat > /usr/local/bin/unzip << 'EOF'
-          #!/bin/bash
-          "/c/Program Files/7-Zip/7z.exe" x -o"$(dirname "$1")" -y "$1" > /dev/null
-          EOF
-          chmod +x /usr/local/bin/unzip
+          choco install nasm ninja unzip -y --no-progress
+          printf '%s\n' 'C:\Program Files\NASM' 'C:\ProgramData\chocolatey\bin' >> "$GITHUB_PATH"
+
+      - name: Verify unzip
+        shell: bash
+        run: unzip -v
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2
