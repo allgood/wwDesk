@@ -1,0 +1,272 @@
+name: Build wwDesk
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'RustDesk version (e.g. 1.5.1)'
+        required: true
+        default: '1.5.1'
+      platforms:
+        description: 'Platforms to build (comma-separated: windows,macos,android)'
+        required: true
+        default: 'windows,macos,android'
+
+env:
+  RUSTDESK_VERSION: ${{ github.event.inputs.version || '1.5.1' }}
+  DVFORGE_REPO: VenimK/DVForge
+  DVFORGE_REF: main
+
+jobs:
+  build-windows:
+    name: Windows x86_64
+    runs-on: windows-2022
+    if: ${{ contains(github.event.inputs.platforms || 'windows,macos,android', 'windows') || startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - name: Checkout wwDesk
+        uses: actions/checkout@v4
+
+      - name: Clone DVForge
+        shell: bash
+        run: |
+          git clone --depth 1 --branch ${{ env.DVFORGE_REF }} \
+            https://github.com/${{ env.DVFORGE_REPO }}.git DVForge
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.75-x86_64-pc-windows-msvc
+          rustup default 1.75-x86_64-pc-windows-msvc
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Install LLVM
+        run: |
+          choco install llvm -y --version=15.0.6
+          echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+
+      - name: Install vcpkg
+        shell: bash
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$HOME/vcpkg"
+          cd "$HOME/vcpkg"
+          git checkout 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          ./bootstrap-vcpkg.bat
+          echo "VCPKG_ROOT=$HOME/vcpkg" >> $GITHUB_ENV
+          echo "$HOME/vcpkg" >> $GITHUB_PATH
+
+      - name: Install NASM and Ninja
+        run: |
+          choco install nasm ninja -y
+          echo "C:\Program Files\NASM" >> $GITHUB_PATH
+
+      - name: Install Python dependencies
+        run: pip install appimage-builder
+
+      - name: Build wwDesk
+        shell: bash
+        run: |
+          python scripts/ci_build.py windows --version ${{ env.RUSTDESK_VERSION }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wwdesk-windows
+          path: |
+            workspace/**/*.exe
+            workspace/**/*.msi
+            workspace/**/*.zip
+          retention-days: 30
+
+  build-macos:
+    name: macOS ARM64
+    runs-on: macos-15
+    if: ${{ contains(github.event.inputs.platforms || 'windows,macos,android', 'macos') || startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - name: Checkout wwDesk
+        uses: actions/checkout@v4
+
+      - name: Clone DVForge
+        run: |
+          git clone --depth 1 --branch ${{ env.DVFORGE_REF }} \
+            https://github.com/${{ env.DVFORGE_REPO }}.git DVForge
+
+      - name: Install system dependencies
+        run: |
+          brew install cmake ninja nasm pkg-config create-dmg cocoapods
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.81-aarch64-apple-darwin
+          rustup default 1.81-aarch64-apple-darwin
+          rustup target add aarch64-apple-darwin
+          rustup target add x86_64-apple-darwin
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Install LLVM
+        run: |
+          brew install llvm@15
+          echo "LIBCLANG_PATH=$(brew --prefix llvm@15)/lib" >> $GITHUB_ENV
+
+      - name: Install vcpkg
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$HOME/vcpkg"
+          cd "$HOME/vcpkg"
+          git checkout 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          ./bootstrap-vcpkg.sh
+          echo "VCPKG_ROOT=$HOME/vcpkg" >> $GITHUB_ENV
+          echo "$HOME/vcpkg" >> $GITHUB_PATH
+
+      - name: Build wwDesk
+        run: |
+          python3 scripts/ci_build.py macos --version ${{ env.RUSTDESK_VERSION }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wwdesk-macos
+          path: |
+            workspace/**/*.dmg
+          retention-days: 30
+
+  build-android:
+    name: Android ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    if: ${{ contains(github.event.inputs.platforms || 'windows,macos,android', 'android') || startsWith(github.ref, 'refs/tags/v') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, armv7, x86_64]
+    steps:
+      - name: Checkout wwDesk
+        uses: actions/checkout@v4
+
+      - name: Clone DVForge
+        run: |
+          git clone --depth 1 --branch ${{ env.DVFORGE_REF }} \
+            https://github.com/${{ env.DVFORGE_REPO }}.git DVForge
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build nasm pkg-config \
+            libvulkan1 mesa-utils \
+            openjdk-17-jdk
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.75
+          rustup default 1.75
+          rustup target add aarch64-linux-android
+          rustup target add armv7-linux-androideabi
+          rustup target add x86_64-linux-android
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Install LLVM
+        run: |
+          wget -qO- https://github.com/llvm/llvm-project/releases/download/llvmorg-15.0.6/clang+llvm-15.0.6-x86_64-linux-gnu-rhel-8.4.tar.xz | tar xJ
+          echo "LIBCLANG_PATH=$PWD/clang+llvm-15.0.6-x86_64-linux-gnu-rhel-8.4/lib" >> $GITHUB_ENV
+
+      - name: Install vcpkg
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$HOME/vcpkg"
+          cd "$HOME/vcpkg"
+          git checkout 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          ./bootstrap-vcpkg.sh
+          echo "VCPKG_ROOT=$HOME/vcpkg" >> $GITHUB_ENV
+          echo "$HOME/vcpkg" >> $GITHUB_PATH
+
+      - name: Set up Android NDK
+        run: |
+          ANDROID_NDK_HOME="$HOME/android-ndk"
+          wget -q https://dl.google.com/android/repository/android-ndk-r28c-linux.zip
+          unzip -q android-ndk-r28c-linux.zip -d "$HOME"
+          mv "$HOME/android-ndk-r28c" "$ANDROID_NDK_HOME"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> $GITHUB_ENV
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_HOME" >> $GITHUB_ENV
+
+      - name: Set up Android SDK
+        run: |
+          ANDROID_SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q commandlinetools-linux-11076708_latest.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+          mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set JAVA_HOME
+        run: |
+          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
+
+      - name: Build wwDesk APK
+        env:
+          ANDROID_SIGNING_KEY_B64: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ANDROID_ALIAS: ${{ secrets.ANDROID_ALIAS }}
+          ANDROID_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEY_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 scripts/ci_build.py android --version ${{ env.RUSTDESK_VERSION }} --arch ${{ matrix.arch }}
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wwdesk-android-${{ matrix.arch }}
+          path: |
+            workspace/**/*.apk
+          retention-days: 30
+
+  release:
+    name: Create Release
+    runs-on: ubuntu-latest
+    needs: [build-windows, build-macos, build-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: List artifacts
+        run: find artifacts -type f -ls
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            artifacts/**/*.exe
+            artifacts/**/*.msi
+            artifacts/**/*.dmg
+            artifacts/**/*.apk
+            artifacts/**/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

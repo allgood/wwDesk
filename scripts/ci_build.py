@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""
+CI build helper — uses DVForge's Build class to compile wwDesk.
+Called from GitHub Actions with the target platform as argument.
+
+Usage:
+  python3 ci_build.py windows [--version 1.5.1]
+  python3 ci_build.py macos [--version 1.5.1]
+  python3 ci_build.py android [--version 1.5.1] [--arch arm64|armv7|x86_64|universal]
+"""
+import argparse
+import json
+import os
+import sys
+
+def main():
+    parser = argparse.ArgumentParser(description="wwDesk CI build")
+    parser.add_argument("platform", choices=["windows", "macos", "android"])
+    parser.add_argument("--version", default="1.5.1")
+    parser.add_argument("--arch", default="", help="Android arch or macOS arch")
+    parser.add_argument("--config", default="config/wwdesk.json")
+    parser.add_argument("--dvforge", default="DVForge")
+    args = parser.parse_args()
+
+    # Add DVForge to path
+    dvforge_dir = os.path.abspath(args.dvforge)
+    sys.path.insert(0, dvforge_dir)
+
+    from builder import orchestrator, config_gen
+
+    # Load config
+    config_path = os.path.abspath(args.config)
+    with open(config_path) as f:
+        config = json.load(f)
+
+    # Set version
+    config["version"] = args.version
+
+    # Determine target IDs
+    target_map = {
+        "windows": ["windows-x86_64-exe"],
+        "macos": ["macos-arm64-dmg"],
+        "android": {
+            "arm64": ["android-arm64"],
+            "armv7": ["android-armv7"],
+            "x86_64": ["android-x86_64"],
+            "universal": ["android-universal"],
+            "": ["android-universal"],
+        },
+    }
+
+    if args.platform == "android":
+        arch = args.arch or "universal"
+        target_ids = target_map["android"].get(arch, ["android-universal"])
+    else:
+        target_ids = target_map[args.platform]
+
+    # Workspace
+    workspace = os.path.abspath("workspace")
+    os.makedirs(workspace, exist_ok=True)
+
+    # Copy icon to workspace/branding/ for DVForge
+    branding_dir = os.path.join(dvforge_dir, "workspace", "branding")
+    os.makedirs(branding_dir, exist_ok=True)
+
+    # Resolve icon path from config
+    icon_src = config.get("iconFile", "")
+    if icon_src and os.path.isfile(icon_src):
+        import shutil
+        ext = os.path.splitext(icon_src)[1] or ".png"
+        shutil.copy2(icon_src, os.path.join(branding_dir, f"icon{ext}"))
+        config["iconFile"] = os.path.join(branding_dir, f"icon{ext}")
+        config["logoFile"] = os.path.join(branding_dir, f"icon{ext}")
+
+    # Handle Android signing
+    if args.platform == "android":
+        keystore_b64 = os.environ.get("ANDROID_SIGNING_KEY_B64", "")
+        if keystore_b64:
+            import base64
+            signing_dir = os.path.join(dvforge_dir, "workspace", "signing")
+            os.makedirs(signing_dir, exist_ok=True)
+            ks_path = os.path.join(signing_dir, "wwdesk.jks")
+            with open(ks_path, "wb") as f:
+                f.write(base64.b64decode(keystore_b64))
+            config["signAndroidKeystore"] = ks_path
+            config["signAndroidAlias"] = os.environ.get("ANDROID_ALIAS", "wwdesk")
+            config["signAndroidStorePassword"] = os.environ.get("ANDROID_KEY_STORE_PASSWORD", "")
+            config["signAndroidKeyPassword"] = os.environ.get("ANDROID_KEY_PASSWORD", "")
+
+    # Create build
+    build = orchestrator.Build(
+        version=args.version,
+        target_ids=target_ids,
+        config=config,
+        workspace=workspace,
+        log=lambda msg: print(msg, flush=True),
+    )
+
+    # Execute
+    result = build.execute()
+
+    if not result.get("ok"):
+        print(f"\nBUILD FAILED: {result.get('error', 'unknown error')}", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"\nBuild succeeded in {result['seconds']}s")
+    print(f"Artifacts: {result['artifacts']}")
+
+    # Write artifact paths for upload
+    with open("build_artifacts.json", "w") as f:
+        json.dump(result["artifacts"], f)
+
+if __name__ == "__main__":
+    main()
