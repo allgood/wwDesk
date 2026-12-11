@@ -43,14 +43,17 @@ jobs:
           rustup component add rustfmt
 
       - name: Install NASM, Ninja, and unzip
+        shell: bash
         run: |
           choco install nasm ninja -y --no-progress
           echo "C:\Program Files\NASM" >> $GITHUB_PATH
-          # Create unzip wrapper using 7zip (pre-installed on Windows runners)
-          mkdir -p C:\tools\bin
-          echo '@echo off' > C:\tools\bin\unzip.cmd
-          echo '"C:\Program Files\7-Zip\7z.exe" x -o"%~dp2" -y "%~1" >nul' >> C:\tools\bin\unzip.cmd
-          echo "C:\tools\bin" >> $GITHUB_PATH
+          # Create unzip bash wrapper for Git Bash (flutter-action needs it)
+          mkdir -p /usr/local/bin
+          cat > /usr/local/bin/unzip << 'EOF'
+          #!/bin/bash
+          "/c/Program Files/7-Zip/7z.exe" x -o"$(dirname "$1")" -y "$1" > /dev/null
+          EOF
+          chmod +x /usr/local/bin/unzip
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2
@@ -270,6 +273,7 @@ jobs:
           sudo apt-get install -y \
             build-essential cmake ninja-build nasm pkg-config \
             libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxcb-randr0-dev libxcb-xinerama0-dev \
             libx11-dev libxi-dev libgl-dev libegl-dev libvulkan1 mesa-utils \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             libpulse-dev

@@ -71,6 +71,18 @@ def main():
     workspace = os.path.abspath("workspace")
     os.makedirs(workspace, exist_ok=True)
 
+    # Set up LLVM in DVForge's expected location (.toolchains/llvm)
+    # This is required for _wire_llvm_ffigen_includes() to find stdbool.h
+    llvm_path = os.environ.get("LIBCLANG_PATH", "")
+    if llvm_path:
+        # LIBCLANG_PATH points to the lib directory, go up to get LLVM home
+        llvm_home = os.path.dirname(llvm_path)
+        tc_llvm_dir = os.path.join(dvforge_dir, ".toolchains", "llvm")
+        os.makedirs(os.path.dirname(tc_llvm_dir), exist_ok=True)
+        if not os.path.exists(tc_llvm_dir):
+            os.symlink(llvm_home, tc_llvm_dir)
+            print(f"Linked LLVM: {llvm_home} -> {tc_llvm_dir}")
+
     # Copy icon to workspace/branding/ for DVForge
     branding_dir = os.path.join(dvforge_dir, "workspace", "branding")
     os.makedirs(branding_dir, exist_ok=True)
