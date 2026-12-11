@@ -94,7 +94,7 @@ jobs:
 
   build-macos:
     name: macOS ARM64
-    runs-on: macos-14
+    runs-on: macos-26
     if: ${{ contains(github.event.inputs.platforms || 'windows,macos,android', 'macos') || startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - name: Checkout wwDesk
