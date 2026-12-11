@@ -15,9 +15,10 @@ import sys
 
 def main():
     parser = argparse.ArgumentParser(description="wwDesk CI build")
-    parser.add_argument("platform", choices=["windows", "macos", "android"])
+    parser.add_argument("platform", choices=["windows", "macos", "android", "linux"])
     parser.add_argument("--version", default="1.5.1")
     parser.add_argument("--arch", default="", help="Android arch or macOS arch")
+    parser.add_argument("--target", default="", help="Specific target ID (e.g. linux-x86_64-deb)")
     parser.add_argument("--config", default="config/wwdesk.json")
     parser.add_argument("--dvforge", default="DVForge")
     args = parser.parse_args()
@@ -47,11 +48,22 @@ def main():
             "universal": ["android-universal"],
             "": ["android-universal"],
         },
+        "linux": {
+            "x86_64": ["linux-x86_64-deb"],
+            "aarch64": ["linux-aarch64-deb"],
+            "": ["linux-x86_64-deb"],
+        },
     }
 
     if args.platform == "android":
         arch = args.arch or "universal"
         target_ids = target_map["android"].get(arch, ["android-universal"])
+    elif args.platform == "linux":
+        if args.target:
+            target_ids = [args.target]
+        else:
+            arch = args.arch or "x86_64"
+            target_ids = target_map["linux"].get(arch, ["linux-x86_64-deb"])
     else:
         target_ids = target_map[args.platform]
 

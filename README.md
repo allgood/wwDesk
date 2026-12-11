@@ -15,6 +15,7 @@ Get the latest release from the [Releases page](../../releases).
 |----------|--------|-------------|
 | Windows | `.exe` (portable) | x86_64 |
 | macOS | `.dmg` | ARM64 (Apple Silicon) |
+| Linux | `.deb` | x86_64, aarch64 |
 | Android | `.apk` | arm64-v8a, armeabi-v7a, x86_64 |
 
 ## Building from Source

@@ -63,9 +63,9 @@ jobs:
           echo "VCPKG_ROOT=$HOME/vcpkg" >> $GITHUB_ENV
           echo "$HOME/vcpkg" >> $GITHUB_PATH
 
-      - name: Install NASM and Ninja
+      - name: Install NASM, Ninja, and unzip
         run: |
-          choco install nasm ninja -y
+          choco install nasm ninja unzip -y
           echo "C:\Program Files\NASM" >> $GITHUB_PATH
 
       - name: Install Python dependencies
@@ -185,8 +185,8 @@ jobs:
 
       - name: Install LLVM
         run: |
-          wget -qO- https://github.com/llvm/llvm-project/releases/download/llvmorg-15.0.6/clang+llvm-15.0.6-x86_64-linux-gnu-rhel-8.4.tar.xz | tar xJ
-          echo "LIBCLANG_PATH=$PWD/clang+llvm-15.0.6-x86_64-linux-gnu-rhel-8.4/lib" >> $GITHUB_ENV
+          wget -qO- https://github.com/llvm/llvm-project/releases/download/llvmorg-15.0.6/clang+llvm-15.0.6-x86_64-linux-gnu-ubuntu-18.04.tar.xz | tar xJ
+          echo "LIBCLANG_PATH=$PWD/clang+llvm-15.0.6-x86_64-linux-gnu-ubuntu-18.04/lib" >> $GITHUB_ENV
 
       - name: Install vcpkg
         run: |
@@ -239,10 +239,81 @@ jobs:
             workspace/**/*.apk
           retention-days: 30
 
+  build-linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    if: ${{ contains(github.event.inputs.platforms || 'windows,macos,android,linux', 'linux') || startsWith(github.ref, 'refs/tags/v') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            target: linux-x86_64-deb
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            target: linux-aarch64-deb
+    steps:
+      - name: Checkout wwDesk
+        uses: actions/checkout@v4
+
+      - name: Clone DVForge
+        run: |
+          git clone --depth 1 --branch ${{ env.DVFORGE_REF }} \
+            https://github.com/${{ env.DVFORGE_REPO }}.git DVForge
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build nasm pkg-config \
+            libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libx11-dev libxi-dev libmesa-dev libvulkan1 mesa-utils
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.75
+          rustup default 1.75
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Install LLVM
+        run: |
+          sudo apt-get install -y llvm-15 clang-15 libclang-15-dev
+          echo "LIBCLANG_PATH=/usr/lib/llvm-15/lib" >> $GITHUB_ENV
+
+      - name: Install vcpkg
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$HOME/vcpkg"
+          cd "$HOME/vcpkg"
+          git checkout 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          ./bootstrap-vcpkg.sh
+          echo "VCPKG_ROOT=$HOME/vcpkg" >> $GITHUB_ENV
+          echo "$HOME/vcpkg" >> $GITHUB_PATH
+
+      - name: Build wwDesk
+        run: |
+          python3 scripts/ci_build.py linux --version ${{ env.RUSTDESK_VERSION }} --target ${{ matrix.target }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wwdesk-linux-${{ matrix.arch }}
+          path: |
+            workspace/**/*.deb
+            workspace/**/*.rpm
+            workspace/**/*.AppImage
+          retention-days: 30
+
   release:
     name: Create Release
     runs-on: ubuntu-latest
-    needs: [build-windows, build-macos, build-android]
+    needs: [build-windows, build-macos, build-android, build-linux]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
@@ -267,6 +338,9 @@ jobs:
             artifacts/**/*.msi
             artifacts/**/*.dmg
             artifacts/**/*.apk
+            artifacts/**/*.deb
+            artifacts/**/*.rpm
+            artifacts/**/*.AppImage
             artifacts/**/*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
