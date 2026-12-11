@@ -61,8 +61,16 @@ jobs:
 
       - name: Install LLVM
         run: |
-          choco install llvm -y --version=15.0.6 --no-progress --allow-downgrade
-          echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+          $installer = "$env:RUNNER_TEMP\LLVM-15.0.6-win64.exe"
+          $llvmDir = "$env:RUNNER_TEMP\llvm-15.0.6"
+          Invoke-WebRequest "https://github.com/llvm/llvm-project/releases/download/llvmorg-15.0.6/LLVM-15.0.6-win64.exe" -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne "22E2F2C38BE4C44DB7A1E9DA5E67DE2A453C5B4BE9CF91E139592A63877AC0A2") {
+            throw "LLVM installer checksum mismatch"
+          }
+          $process = Start-Process -FilePath $installer -ArgumentList "/S", "/D=$llvmDir" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "LLVM installer failed: $($process.ExitCode)" }
+          if (-not (Test-Path "$llvmDir\bin\libclang.dll")) { throw "LLVM libclang.dll not found" }
+          echo "LIBCLANG_PATH=$llvmDir\bin" >> $env:GITHUB_ENV
 
       - name: Install vcpkg
         shell: bash
