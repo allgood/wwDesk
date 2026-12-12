@@ -172,7 +172,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [arm64, armv7, x86_64]
+        arch: [arm64, armv7, x86_64, universal]
     steps:
       - name: Checkout wwDesk
         uses: actions/checkout@v4
@@ -340,23 +340,43 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: List artifacts
-        run: find artifacts -type f -ls
+      - name: Flatten artifacts directory
+        run: |
+          mkdir -p release-files
+          find artifacts -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" \
+            -o -name "*.apk" -o -name "*.deb" \) -exec cp {} release-files/ \;
+          ls -la release-files/
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           draft: false
           prerelease: false
-          generate_release_notes: true
-          files: |
-            artifacts/**/*.exe
-            artifacts/**/*.msi
-            artifacts/**/*.dmg
-            artifacts/**/*.apk
-            artifacts/**/*.deb
-            artifacts/**/*.rpm
-            artifacts/**/*.AppImage
-            artifacts/**/*.zip
+          body: |
+            ## wwDesk ${{ github.ref_name }}
+
+            Custom RustDesk client branded as wwDesk, connected to `rustdesk.ww.inf.br`.
+
+            ### Which file should I download?
+
+            | Platform | File | Description |
+            |----------|------|-------------|
+            | **Windows** | `wwdesk-*-portable.exe` | Portable — no install, run directly |
+            | **Windows** | `wwdesk-*.msi` | Installer — adds to Start Menu, uninstaller |
+            | **macOS** | `wwdesk-*-arm64.dmg` | Apple Silicon (M1/M2/M3/M4) |
+            | **Linux** | `wwdesk-*.deb` | Debian/Ubuntu package (x86_64) |
+            | **Android** | `wwdesk-*-universal.apk` | **Recommended** — works on all devices |
+            | **Android** | `wwdesk-*-arm64-v8a.apk` | Modern phones (most devices since 2017) |
+            | **Android** | `wwdesk-*-armeabi-v7a.apk` | Older 32-bit phones |
+            | **Android** | `wwdesk-*-x86_64.apk` | Emulators and x86 tablets |
+
+            > **Not sure?** For Android, download the **universal** APK. For Windows, the **portable .exe** is simplest.
+
+            ### Server
+
+            - **Server**: `rustdesk.ww.inf.br`
+            - **Company**: WW Informática
+            - **Website**: https://ww.inf.br
+          files: release-files/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

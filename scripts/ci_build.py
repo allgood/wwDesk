@@ -46,7 +46,7 @@ def main():
             "armv7": ["android-armv7"],
             "x86_64": ["android-x86_64"],
             "universal": ["android-universal"],
-            "": ["android-universal"],
+            "": ["android-universal", "android-arm64", "android-armv7", "android-x86_64"],
         },
         "linux": {
             "x86_64": ["linux-x86_64-deb"],
