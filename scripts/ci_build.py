@@ -245,6 +245,11 @@ def main():
                     content = content.replace("start rustdesk", "start wwdesk")
                     content = content.replace("stop rustdesk", "stop wwdesk")
                     content = content.replace("disable rustdesk", "disable wwdesk")
+                    # Remove the /usr/bin/rustdesk symlink — it conflicts with original rustdesk
+                    content = content.replace(
+                        '\tln -f -s /usr/share/wwdesk/wwdesk /usr/bin/rustdesk\n',
+                        ''
+                    )
                     with open(postinst, "w") as f:
                         f.write(content)
                     print(f"  ✓ Patched postinst for wwdesk service")
@@ -256,6 +261,11 @@ def main():
                     content = content.replace("rustdesk.service", "wwdesk.service")
                     content = content.replace("stop rustdesk", "stop wwdesk")
                     content = content.replace("disable rustdesk", "disable wwdesk")
+                    # Remove the /usr/bin/rustdesk removal line
+                    content = content.replace(
+                        '\t\trm -f /usr/bin/rustdesk\n',
+                        ''
+                    )
                     with open(prerm, "w") as f:
                         f.write(content)
                     print(f"  ✓ Patched prerm for wwdesk service")
