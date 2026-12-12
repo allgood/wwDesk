@@ -162,9 +162,24 @@ def main():
                         new_lines.append("Provides: wwdesk-remote-desktop\n")
                 with open(control_path, "w") as f:
                     f.writelines(new_lines)
+                # Rename /usr/share/rustdesk/ to /usr/share/wwdesk/ to avoid ALL file conflicts
+                share_old = os.path.join(tmpdir, "usr", "share", "rustdesk")
+                share_new = os.path.join(tmpdir, "usr", "share", "wwdesk")
+                if os.path.isdir(share_old):
+                    os.rename(share_old, share_new)
+                    print(f"  ✓ Renamed /usr/share/rustdesk/ -> /usr/share/wwdesk/")
+                    # Patch all references in postinst/prerm
+                    for script_name in ("postinst", "prerm", "postrm", "preinst"):
+                        script_path = os.path.join(tmpdir, "DEBIAN", script_name)
+                        if os.path.exists(script_path):
+                            with open(script_path, "r") as f:
+                                content = f.read()
+                            content = content.replace("/usr/share/rustdesk", "/usr/share/wwdesk")
+                            with open(script_path, "w") as f:
+                                f.write(content)
                 # Rename service file
-                service_old = os.path.join(tmpdir, "usr", "share", "rustdesk", "files", "systemd", "rustdesk.service")
-                service_new = os.path.join(tmpdir, "usr", "share", "rustdesk", "files", "systemd", "wwdesk.service")
+                service_old = os.path.join(tmpdir, "usr", "share", "wwdesk", "files", "systemd", "rustdesk.service")
+                service_new = os.path.join(tmpdir, "usr", "share", "wwdesk", "files", "systemd", "wwdesk.service")
                 if os.path.exists(service_old):
                     os.rename(service_old, service_new)
                     with open(service_new, "r") as f:
