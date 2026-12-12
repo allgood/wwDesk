@@ -87,14 +87,19 @@ def main():
     branding_dir = os.path.join(dvforge_dir, "workspace", "branding")
     os.makedirs(branding_dir, exist_ok=True)
 
-    # Resolve icon path from config
+    # Resolve icon path from config (relative to repo root)
+    repo_root = os.path.dirname(os.path.abspath(__file__))
+    repo_root = os.path.dirname(repo_root)  # scripts/ -> repo root
     icon_src = config.get("iconFile", "")
-    if icon_src and os.path.isfile(icon_src):
-        import shutil
-        ext = os.path.splitext(icon_src)[1] or ".png"
-        shutil.copy2(icon_src, os.path.join(branding_dir, f"icon{ext}"))
-        config["iconFile"] = os.path.join(branding_dir, f"icon{ext}")
-        config["logoFile"] = os.path.join(branding_dir, f"icon{ext}")
+    if icon_src:
+        icon_path = os.path.join(repo_root, icon_src) if not os.path.isabs(icon_src) else icon_src
+        if os.path.isfile(icon_path):
+            import shutil
+            ext = os.path.splitext(icon_path)[1] or ".png"
+            shutil.copy2(icon_path, os.path.join(branding_dir, f"icon{ext}"))
+            config["iconFile"] = os.path.join(branding_dir, f"icon{ext}")
+            config["logoFile"] = os.path.join(branding_dir, f"icon{ext}")
+            print(f"  · Icon copied: {icon_path} -> {branding_dir}/icon{ext}")
 
     # Handle Android signing
     if args.platform == "android":

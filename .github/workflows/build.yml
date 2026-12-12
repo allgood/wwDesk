@@ -45,7 +45,7 @@ jobs:
       - name: Install NASM, Ninja, and unzip
         shell: bash
         run: |
-          choco install nasm ninja unzip -y --no-progress
+          choco install nasm ninja unzip imagemagick -y --no-progress --allow-downgrade
           printf '%s\n' 'C:\Program Files\NASM' 'C:\ProgramData\chocolatey\bin' >> "$GITHUB_PATH"
 
       - name: Verify unzip
@@ -122,7 +122,7 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          brew install cmake ninja nasm pkg-config create-dmg cocoapods
+          brew install cmake ninja nasm pkg-config create-dmg cocoapods imagemagick
 
       - name: Install Rust toolchain
         run: |
@@ -347,36 +347,54 @@ jobs:
             -o -name "*.apk" -o -name "*.deb" \) -exec cp {} release-files/ \;
           ls -la release-files/
 
+      - name: Generate release body
+        run: |
+          TAG="${{ github.ref_name }}"
+          REPO="${{ github.repository }}"
+          BASE="https://github.com/${REPO}/releases/download/${TAG}"
+          
+          PORTABLE=$(ls release-files/*portable*.exe 2>/dev/null | head -1 | xargs basename)
+          MSI=$(ls release-files/*.msi 2>/dev/null | head -1 | xargs basename)
+          DMG=$(ls release-files/*.dmg 2>/dev/null | head -1 | xargs basename)
+          DEB=$(ls release-files/*.deb 2>/dev/null | head -1 | xargs basename)
+          UNI_APK=$(ls release-files/*universal*.apk 2>/dev/null | head -1 | xargs basename)
+          ARM64_APK=$(ls release-files/*arm64-v8a*.apk 2>/dev/null | head -1 | xargs basename)
+          ARMV7_APK=$(ls release-files/*armeabi*.apk 2>/dev/null | head -1 | xargs basename)
+          X86_APK=$(ls release-files/*x86_64*.apk 2>/dev/null | head -1 | xargs basename)
+          
+          cat > /tmp/release-body.md << EOF
+          ## wwDesk ${TAG}
+          
+          Custom RustDesk client branded as wwDesk, connected to \`rustdesk.ww.inf.br\`.
+          
+          ### Downloads
+          
+          | Platform | File | Description |
+          |----------|------|-------------|
+          | **Windows** | [${PORTABLE}](${BASE}/${PORTABLE}) | Portable — no install, run directly |
+          | **Windows** | [${MSI}](${BASE}/${MSI}) | Installer — adds to Start Menu, uninstaller |
+          | **macOS** | [${DMG}](${BASE}/${DMG}) | Apple Silicon (M1/M2/M3/M4) |
+          | **Linux** | [${DEB}](${BASE}/${DEB}) | Debian/Ubuntu package (x86_64) |
+          | **Android** | [${UNI_APK}](${BASE}/${UNI_APK}) | **Recommended** — works on all devices |
+          | **Android** | [${ARM64_APK}](${BASE}/${ARM64_APK}) | Modern phones (most devices since 2017) |
+          | **Android** | [${ARMV7_APK}](${BASE}/${ARMV7_APK}) | Older 32-bit phones |
+          | **Android** | [${X86_APK}](${BASE}/${X86_APK}) | Emulators and x86 tablets |
+          
+          > **Not sure?** For Android, download the **universal** APK. For Windows, the **portable .exe** is simplest.
+          
+          ### Server
+          
+          - **Server**: \`rustdesk.ww.inf.br\`
+          - **Company**: WW Informática
+          - **Website**: https://ww.inf.br
+          EOF
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           draft: false
           prerelease: false
-          body: |
-            ## wwDesk ${{ github.ref_name }}
-
-            Custom RustDesk client branded as wwDesk, connected to `rustdesk.ww.inf.br`.
-
-            ### Which file should I download?
-
-            | Platform | File | Description |
-            |----------|------|-------------|
-            | **Windows** | `wwdesk-*-portable.exe` | Portable — no install, run directly |
-            | **Windows** | `wwdesk-*.msi` | Installer — adds to Start Menu, uninstaller |
-            | **macOS** | `wwdesk-*-arm64.dmg` | Apple Silicon (M1/M2/M3/M4) |
-            | **Linux** | `wwdesk-*.deb` | Debian/Ubuntu package (x86_64) |
-            | **Android** | `wwdesk-*-universal.apk` | **Recommended** — works on all devices |
-            | **Android** | `wwdesk-*-arm64-v8a.apk` | Modern phones (most devices since 2017) |
-            | **Android** | `wwdesk-*-armeabi-v7a.apk` | Older 32-bit phones |
-            | **Android** | `wwdesk-*-x86_64.apk` | Emulators and x86 tablets |
-
-            > **Not sure?** For Android, download the **universal** APK. For Windows, the **portable .exe** is simplest.
-
-            ### Server
-
-            - **Server**: `rustdesk.ww.inf.br`
-            - **Company**: WW Informática
-            - **Website**: https://ww.inf.br
+          body_path: /tmp/release-body.md
           files: release-files/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
