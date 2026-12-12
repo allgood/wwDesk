@@ -143,13 +143,28 @@ def main():
                 # Fix control file
                 control_path = os.path.join(tmpdir, "DEBIAN", "control")
                 with open(control_path, "r") as f:
-                    content = f.read()
-                content = content.replace("Package: rustdesk", "Package: wwdesk")
-                # Add Provides so it can coexist
-                if "Provides:" not in content:
-                    content += "Provides: wwdesk-remote-desktop\n"
+                    lines = f.readlines()
+                # Rewrite control file with package name changed
+                new_lines = []
+                for line in lines:
+                    if line.startswith("Package:"):
+                        new_lines.append("Package: wwdesk\n")
+                    elif line.startswith("Provides:"):
+                        # Append our provides to existing
+                        new_lines.append(line.rstrip() + ", wwdesk-remote-desktop\n")
+                    else:
+                        new_lines.append(line)
+                # Add Provides if not present
+                if not any("Provides:" in l for l in new_lines):
+                    # Insert before the first empty line or at end
+                    for i, line in enumerate(new_lines):
+                        if line.strip() == "":
+                            new_lines.insert(i, "Provides: wwdesk-remote-desktop\n")
+                            break
+                    else:
+                        new_lines.append("Provides: wwdesk-remote-desktop\n")
                 with open(control_path, "w") as f:
-                    f.write(content)
+                    f.writelines(new_lines)
                 # Rename service file to avoid conflict
                 service_old = os.path.join(tmpdir, "data", "etc", "systemd", "system", "rustdesk.service")
                 service_new = os.path.join(tmpdir, "data", "etc", "systemd", "system", "wwdesk.service")
