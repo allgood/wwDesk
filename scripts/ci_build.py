@@ -138,8 +138,8 @@ def main():
             with tempfile.TemporaryDirectory() as tmpdir:
                 # Extract control (goes to DEBIAN/ inside tmpdir)
                 subprocess.run(["dpkg-deb", "-e", deb_path, os.path.join(tmpdir, "DEBIAN")], check=True)
-                # Extract data
-                subprocess.run(["dpkg-deb", "-x", deb_path, os.path.join(tmpdir, "data")], check=True)
+                # Extract data directly to tmpdir (not to a subdirectory)
+                subprocess.run(["dpkg-deb", "-x", deb_path, tmpdir], check=True)
                 # Fix control file
                 control_path = os.path.join(tmpdir, "DEBIAN", "control")
                 with open(control_path, "r") as f:
@@ -166,8 +166,9 @@ def main():
                 with open(control_path, "w") as f:
                     f.writelines(new_lines)
                 # Rename service file to avoid conflict
-                service_old = os.path.join(tmpdir, "data", "etc", "systemd", "system", "rustdesk.service")
-                service_new = os.path.join(tmpdir, "data", "etc", "systemd", "system", "wwdesk.service")
+                # Service is at usr/share/rustdesk/files/systemd/rustdesk.service
+                service_old = os.path.join(tmpdir, "usr", "share", "rustdesk", "files", "systemd", "rustdesk.service")
+                service_new = os.path.join(tmpdir, "usr", "share", "rustdesk", "files", "systemd", "wwdesk.service")
                 if os.path.exists(service_old):
                     os.rename(service_old, service_new)
                     print(f"  ✓ Renamed service file to wwdesk.service")
