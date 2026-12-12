@@ -145,12 +145,17 @@ def main():
                 with open(control_path, "r") as f:
                     content = f.read()
                 content = content.replace("Package: rustdesk", "Package: wwdesk")
-                content = content.replace("Conflicts: rustdesk", "Conflicts: ")
                 # Add Replaces/Provides so it can coexist
                 if "Provides:" not in content:
                     content += "Provides: wwdesk-remote-desktop\n"
                 with open(control_path, "w") as f:
                     f.write(content)
+                # Rename service file to avoid conflict
+                service_old = os.path.join(tmpdir, "data", "etc", "systemd", "system", "rustdesk.service")
+                service_new = os.path.join(tmpdir, "data", "etc", "systemd", "system", "wwdesk.service")
+                if os.path.exists(service_old):
+                    os.rename(service_old, service_new)
+                    print(f"  ✓ Renamed service file to wwdesk.service")
                 # Repack
                 subprocess.run(["dpkg-deb", "--build", "-Zxz", tmpdir, deb_path], check=True)
             print(f"  ✓ Repacked as 'wwdesk'")
