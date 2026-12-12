@@ -150,13 +150,10 @@ def main():
                     if line.startswith("Package:"):
                         new_lines.append("Package: wwdesk\n")
                     elif line.startswith("Provides:"):
-                        # Append our provides to existing
                         new_lines.append(line.rstrip() + ", wwdesk-remote-desktop\n")
                     else:
                         new_lines.append(line)
-                # Add Provides if not present
                 if not any("Provides:" in l for l in new_lines):
-                    # Insert before the first empty line or at end
                     for i, line in enumerate(new_lines):
                         if line.strip() == "":
                             new_lines.insert(i, "Provides: wwdesk-remote-desktop\n")
@@ -165,14 +162,43 @@ def main():
                         new_lines.append("Provides: wwdesk-remote-desktop\n")
                 with open(control_path, "w") as f:
                     f.writelines(new_lines)
-                # Rename service file to avoid conflict
-                # Service is at usr/share/rustdesk/files/systemd/rustdesk.service
+                # Rename service file
                 service_old = os.path.join(tmpdir, "usr", "share", "rustdesk", "files", "systemd", "rustdesk.service")
                 service_new = os.path.join(tmpdir, "usr", "share", "rustdesk", "files", "systemd", "wwdesk.service")
                 if os.path.exists(service_old):
                     os.rename(service_old, service_new)
-                    print(f"  ✓ Renamed service file to wwdesk.service")
-                # Repack - dpkg-deb expects DEBIAN/ at the root of the build dir
+                    # Also patch the service file content
+                    with open(service_new, "r") as f:
+                        svc_content = f.read()
+                    svc_content = svc_content.replace("rustdesk", "wwdesk")
+                    with open(service_new, "w") as f:
+                        f.write(svc_content)
+                    print(f"  ✓ Renamed and patched service file to wwdesk.service")
+                # Patch postinst to use wwdesk service
+                postinst = os.path.join(tmpdir, "DEBIAN", "postinst")
+                if os.path.exists(postinst):
+                    with open(postinst, "r") as f:
+                        content = f.read()
+                    content = content.replace("rustdesk.service", "wwdesk.service")
+                    content = content.replace("enable rustdesk", "enable wwdesk")
+                    content = content.replace("start rustdesk", "start wwdesk")
+                    content = content.replace("stop rustdesk", "stop wwdesk")
+                    content = content.replace("disable rustdesk", "disable wwdesk")
+                    with open(postinst, "w") as f:
+                        f.write(content)
+                    print(f"  ✓ Patched postinst for wwdesk service")
+                # Patch prerm to use wwdesk service
+                prerm = os.path.join(tmpdir, "DEBIAN", "prerm")
+                if os.path.exists(prerm):
+                    with open(prerm, "r") as f:
+                        content = f.read()
+                    content = content.replace("rustdesk.service", "wwdesk.service")
+                    content = content.replace("stop rustdesk", "stop wwdesk")
+                    content = content.replace("disable rustdesk", "disable wwdesk")
+                    with open(prerm, "w") as f:
+                        f.write(content)
+                    print(f"  ✓ Patched prerm for wwdesk service")
+                # Repack
                 subprocess.run(["dpkg-deb", "--build", "-Zxz", tmpdir, deb_path], check=True)
             print(f"  ✓ Repacked as 'wwdesk'")
 
