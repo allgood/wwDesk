@@ -39,7 +39,7 @@ def main():
 
     # Determine target IDs
     target_map = {
-        "windows": ["windows-x86_64-exe"],
+        "windows": ["windows-x86_64-exe", "windows-x86_64-msi"],
         "macos": ["macos-arm64-dmg"],
         "android": {
             "arm64": ["android-arm64"],

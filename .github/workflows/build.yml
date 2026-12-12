@@ -52,6 +52,11 @@ jobs:
         shell: bash
         run: unzip -v
 
+      - name: Install .NET SDK (for MSI/WiX)
+        run: |
+          choco install dotnet-8.0-sdk -y --no-progress
+          echo "C:\Program Files\dotnet" >> $env:GITHUB_PATH
+
       - name: Install Flutter
         uses: subosito/flutter-action@v2
         with:
