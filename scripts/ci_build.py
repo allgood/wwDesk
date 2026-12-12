@@ -167,13 +167,59 @@ def main():
                 service_new = os.path.join(tmpdir, "usr", "share", "rustdesk", "files", "systemd", "wwdesk.service")
                 if os.path.exists(service_old):
                     os.rename(service_old, service_new)
-                    # Also patch the service file content
                     with open(service_new, "r") as f:
                         svc_content = f.read()
                     svc_content = svc_content.replace("rustdesk", "wwdesk")
                     with open(service_new, "w") as f:
                         f.write(svc_content)
                     print(f"  ✓ Renamed and patched service file to wwdesk.service")
+                # Rename .desktop files to avoid conflict with rustdesk package
+                apps_dir = os.path.join(tmpdir, "usr", "share", "applications")
+                if os.path.isdir(apps_dir):
+                    for fname in os.listdir(apps_dir):
+                        if "rustdesk" in fname:
+                            old_path = os.path.join(apps_dir, fname)
+                            new_name = fname.replace("rustdesk", "wwdesk")
+                            new_path = os.path.join(apps_dir, new_name)
+                            os.rename(old_path, new_path)
+                            # Patch contents
+                            with open(new_path, "r") as f:
+                                content = f.read()
+                            content = content.replace("Name=RustDesk", "Name=wwDesk")
+                            content = content.replace("Icon=rustdesk", "Icon=wwdesk")
+                            content = content.replace("Exec=rustdesk", "Exec=wwdesk")
+                            content = content.replace("TryExec=rustdesk", "TryExec=wwdesk")
+                            content = content.replace("StartupWMClass=rustdesk", "StartupWMClass=wwdesk")
+                            with open(new_path, "w") as f:
+                                f.write(content)
+                            print(f"  ✓ Renamed and patched {fname} -> {new_name}")
+                # Rename icon files from rustdesk to wwdesk
+                icons_dir = os.path.join(tmpdir, "usr", "share", "icons", "hicolor")
+                if os.path.isdir(icons_dir):
+                    for root, dirs, files in os.walk(icons_dir):
+                        for fname in files:
+                            if "rustdesk" in fname:
+                                old_path = os.path.join(root, fname)
+                                new_name = fname.replace("rustdesk", "wwdesk")
+                                new_path = os.path.join(root, new_name)
+                                os.rename(old_path, new_path)
+                                print(f"  ✓ Renamed icon {fname} -> {new_name}")
+                # Patch polkit actions
+                polkit_dir = os.path.join(tmpdir, "usr", "share", "polkit-1", "actions")
+                if os.path.isdir(polkit_dir):
+                    for fname in os.listdir(polkit_dir):
+                        if "rustdesk" in fname:
+                            old_path = os.path.join(polkit_dir, fname)
+                            new_name = fname.replace("rustdesk", "wwdesk")
+                            new_path = os.path.join(polkit_dir, new_name)
+                            os.rename(old_path, new_path)
+                            with open(new_path, "r") as f:
+                                content = f.read()
+                            content = content.replace("rustdesk", "wwdesk")
+                            content = content.replace("RustDesk", "wwDesk")
+                            with open(new_path, "w") as f:
+                                f.write(content)
+                            print(f"  ✓ Renamed and patched polkit {fname} -> {new_name}")
                 # Patch postinst to use wwdesk service
                 postinst = os.path.join(tmpdir, "DEBIAN", "postinst")
                 if os.path.exists(postinst):
