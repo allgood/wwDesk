@@ -127,6 +127,34 @@ def main():
         print(f"\nBUILD FAILED: {result.get('error', 'unknown error')}", file=sys.stderr)
         sys.exit(1)
 
+    # Post-process: fix .deb package name to avoid conflict with original rustdesk
+    if args.platform == "linux":
+        import glob
+        import subprocess
+        import tempfile
+        deb_files = glob.glob(os.path.join(workspace, "**/*.deb"), recursive=True)
+        for deb_path in deb_files:
+            print(f"\nRenaming .deb package from 'rustdesk' to 'wwdesk': {deb_path}")
+            with tempfile.TemporaryDirectory() as tmpdir:
+                # Extract control
+                subprocess.run(["dpkg-deb", "-e", deb_path, os.path.join(tmpdir, "control")], check=True)
+                # Extract data
+                subprocess.run(["dpkg-deb", "-x", deb_path, os.path.join(tmpdir, "data")], check=True)
+                # Fix control file
+                control_path = os.path.join(tmpdir, "control", "control")
+                with open(control_path, "r") as f:
+                    content = f.read()
+                content = content.replace("Package: rustdesk", "Package: wwdesk")
+                content = content.replace("Conflicts: rustdesk", "Conflicts: ")
+                # Add Replaces/Provides so it can coexist
+                if "Provides:" not in content:
+                    content += "Provides: wwdesk-remote-desktop\n"
+                with open(control_path, "w") as f:
+                    f.write(content)
+                # Repack
+                subprocess.run(["dpkg-deb", "--build", "-Zxz", tmpdir, deb_path], check=True)
+            print(f"  ✓ Repacked as 'wwdesk'")
+
     print(f"\nBuild succeeded in {result['seconds']}s")
     print(f"Artifacts: {result['artifacts']}")
 
