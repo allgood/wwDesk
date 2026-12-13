@@ -340,12 +340,38 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Flatten artifacts directory
+      - name: Flatten and rename artifacts
         run: |
           mkdir -p release-files
-          find artifacts -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" \
-            -o -name "*.apk" -o -name "*.deb" \) -exec cp {} release-files/ \;
-          ls -la release-files/
+          
+          # Find and copy only final deliverables
+          find artifacts -type f -name "wwdesk*.exe" -exec cp {} release-files/ \;
+          find artifacts -type f -name "wwdesk*.msi" -exec cp {} release-files/ \;
+          find artifacts -type f -name "wwdesk*.dmg" -exec cp {} release-files/ \;
+          find artifacts -type f -name "wwdesk*.apk" -exec cp {} release-files/ \;
+          find artifacts -type f -name "wwdesk*.deb" -exec cp {} release-files/ \;
+          # Also catch rustdesk-named deb from DVForge
+          find artifacts -type f -name "rustdesk*.deb" -exec cp {} release-files/ \;
+          
+          # Rename files to match expected patterns for release table
+          cd release-files
+          
+          # Windows portable: wwdesk.exe -> wwdesk-1.5.1-portable.exe
+          if [ -f "wwdesk.exe" ]; then
+            mv wwdesk.exe "wwdesk-${{ github.ref_name }}-portable.exe"
+          fi
+          
+          # Linux deb: rustdesk-1.5.1.deb -> wwdesk-1.5.1.deb
+          for f in rustdesk*.deb; do
+            [ -f "$f" ] && mv "$f" "wwdesk-${{ github.ref_name }}.deb"
+          done
+          
+          # Android universal: wwdesk-release.apk -> wwdesk-1.5.1-universal.apk
+          if [ -f "wwdesk-release.apk" ]; then
+            mv wwdesk-release.apk "wwdesk-${{ github.ref_name }}-universal.apk"
+          fi
+          
+          ls -la
 
       - name: Generate release body
         run: |
