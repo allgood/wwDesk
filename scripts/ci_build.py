@@ -116,18 +116,26 @@ def main():
             config["signAndroidStorePassword"] = os.environ.get("ANDROID_KEY_STORE_PASSWORD", "")
             config["signAndroidKeyPassword"] = os.environ.get("ANDROID_KEY_PASSWORD", "")
 
-    # For Linux: patch D-Bus name in Rust source to avoid tray conflict with rustdesk
-    # This must happen after DVForge checks out the source but before building.
-    # We'll do it by wrapping the build to patch after checkout.
-    # DVForge's Build.execute() does checkout internally, so we patch the source
-    # in the workspace after the Build object is created but before execute().
-    # Actually, DVForge checks out source inside execute(), so we need a different approach.
-    # We'll monkey-patch the checkout to also fix the dbus name.
-    if args.platform == "linux":
-        original_checkout = orchestrator.Build.checkout_source
-        def patched_checkout(self):
-            original_checkout(self)
-            # Patch D-Bus name in Rust source
+    # Patch source after DVForge checkout to avoid conflicts with original rustdesk
+    original_checkout = orchestrator.Build.checkout_source
+    def patched_checkout(self):
+        original_checkout(self)
+        # Patch LAN broadcast port to avoid conflict with rustdesk
+        # Original: RENDEZVOUS_PORT + 3 = 21119
+        # wwDesk:   RENDEZVOUS_PORT + 5 = 21121 (avoids conflict)
+        lan_file = os.path.join(self.src_dir, "src", "lan.rs")
+        if os.path.isfile(lan_file):
+            with open(lan_file, "r") as f:
+                content = f.read()
+            content = content.replace(
+                "(RENDEZVOUS_PORT + 3) as _",
+                "(RENDEZVOUS_PORT + 5) as _"
+            )
+            with open(lan_file, "w") as f:
+                f.write(content)
+            print("  · Patched LAN broadcast port to 21121 (RENDEZVOUS_PORT + 5)")
+        # Linux-only: patch D-Bus name
+        if self.host.get("os") == "Linux":
             dbus_file = os.path.join(self.src_dir, "src", "server", "dbus.rs")
             if os.path.isfile(dbus_file):
                 with open(dbus_file, "r") as f:
@@ -139,7 +147,7 @@ def main():
                 with open(dbus_file, "w") as f:
                     f.write(content)
                 print("  · Patched D-Bus name to org.wwdesk.wwdesk")
-        orchestrator.Build.checkout_source = patched_checkout
+    orchestrator.Build.checkout_source = patched_checkout
 
     # Create build
     build = orchestrator.Build(
