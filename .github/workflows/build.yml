@@ -353,14 +353,14 @@ jobs:
           REPO="${{ github.repository }}"
           BASE="https://github.com/${REPO}/releases/download/${TAG}"
           
-          PORTABLE=$(ls release-files/*portable*.exe 2>/dev/null | head -1 | xargs basename)
-          MSI=$(ls release-files/*.msi 2>/dev/null | head -1 | xargs basename)
-          DMG=$(ls release-files/*.dmg 2>/dev/null | head -1 | xargs basename)
-          DEB=$(ls release-files/*.deb 2>/dev/null | head -1 | xargs basename)
-          UNI_APK=$(ls release-files/*universal*.apk 2>/dev/null | head -1 | xargs basename)
-          ARM64_APK=$(ls release-files/*arm64-v8a*.apk 2>/dev/null | head -1 | xargs basename)
-          ARMV7_APK=$(ls release-files/*armeabi*.apk 2>/dev/null | head -1 | xargs basename)
-          X86_APK=$(ls release-files/*x86_64*.apk 2>/dev/null | head -1 | xargs basename)
+          PORTABLE=$(find release-files -name "*portable*.exe" -printf "%f\n" | head -1)
+          MSI=$(find release-files -name "*.msi" -printf "%f\n" | head -1)
+          DMG=$(find release-files -name "*.dmg" -printf "%f\n" | head -1)
+          DEB=$(find release-files -name "*.deb" -printf "%f\n" | head -1)
+          UNI_APK=$(find release-files -name "*universal*.apk" -printf "%f\n" | head -1)
+          ARM64_APK=$(find release-files -name "*arm64-v8a*.apk" -printf "%f\n" | head -1)
+          ARMV7_APK=$(find release-files -name "*armeabi*.apk" -printf "%f\n" | head -1)
+          X86_APK=$(find release-files -name "*x86_64*.apk" -printf "%f\n" | head -1)
           
           cat > /tmp/release-body.md << EOF
           ## wwDesk ${TAG}

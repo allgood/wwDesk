@@ -243,12 +243,20 @@ def main():
                 if os.path.isdir(icons_dir):
                     for root, dirs, files in os.walk(icons_dir):
                         for fname in files:
+                            old_path = os.path.join(root, fname)
+                            # Replace any icon file with our WW icon
+                            if fname.endswith((".png", ".svg")) and ("rustdesk" in fname or "wwdesk" in fname):
+                                # Copy our icon over it
+                                import shutil as sh
+                                sh.copy2(os.path.join(repo_root, "assets", "icon.png"), old_path)
+                                print(f"  ✓ Replaced icon {fname}")
+                            # Also rename rustdesk -> wwdesk if needed
                             if "rustdesk" in fname:
-                                old_path = os.path.join(root, fname)
                                 new_name = fname.replace("rustdesk", "wwdesk")
                                 new_path = os.path.join(root, new_name)
-                                os.rename(old_path, new_path)
-                                print(f"  ✓ Renamed icon {fname} -> {new_name}")
+                                if not os.path.exists(new_path):
+                                    os.rename(old_path, new_path)
+                                    print(f"  ✓ Renamed icon {fname} -> {new_name}")
                 # Patch polkit actions
                 polkit_dir = os.path.join(tmpdir, "usr", "share", "polkit-1", "actions")
                 if os.path.isdir(polkit_dir):
